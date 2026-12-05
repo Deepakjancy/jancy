@@ -1,0 +1,8 @@
+{
+  "name": "Project Sentinel",
+  "description": "AI-powered Autonomous Operations System for failure detection, root-cause diagnosis, safe recovery execution, and verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

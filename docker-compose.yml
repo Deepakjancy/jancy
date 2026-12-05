@@ -1,0 +1,88 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sentinel-postgres
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: sentinel_dev_password
+      POSTGRES_DB: sentinel_demo
+    labels:
+      sentinel.managed: "true"
+      sentinel.tier: "stateful"
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: sentinel-redis
+    labels:
+      sentinel.managed: "true"
+      sentinel.tier: "cache"
+    ports:
+      - "6379:6379"
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: sentinel/deploy/Dockerfile.service
+    container_name: sentinel-payment-service
+    environment:
+      SERVICE_NAME: payment-service
+      SERVICE_TAG: v1.9.0
+    labels:
+      sentinel.managed: "true"
+      sentinel.tier: "stateless"
+    depends_on:
+      - postgres
+    ports:
+      - "8003:8000"
+
+  order-service:
+    build:
+      context: .
+      dockerfile: sentinel/deploy/Dockerfile.service
+    container_name: sentinel-order-service
+    environment:
+      SERVICE_NAME: order-service
+      SERVICE_TAG: v3.1.2
+    labels:
+      sentinel.managed: "true"
+      sentinel.tier: "stateless"
+    depends_on:
+      - payment-service
+      - redis
+    ports:
+      - "8002:8000"
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: sentinel/deploy/Dockerfile.service
+    container_name: sentinel-api-gateway
+    environment:
+      SERVICE_NAME: api-gateway
+      SERVICE_TAG: v2.4.1
+    labels:
+      sentinel.managed: "true"
+      sentinel.tier: "stateless"
+    depends_on:
+      - order-service
+      - redis
+    ports:
+      - "8001:8000"
+
+  sentinel-api:
+    build:
+      context: .
+      dockerfile: sentinel/deploy/Dockerfile.sentinel
+    container_name: sentinel-control-plane
+    env_file:
+      - .env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - api-gateway
+      - order-service
+      - payment-service
+    ports:
+      - "8000:8000"
